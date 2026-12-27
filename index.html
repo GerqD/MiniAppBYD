@@ -2888,6 +2888,12 @@
   let lastLiveCreds = null;
   let activeWorkerUrlRef = '';
   let lastLiveMsgTs = { esp: 0, di: 0, loc: 0 };
+  let diOnline = false;
+  let esp32CarOn = null;
+  let esp32CarOnAt = 0;
+  let directDiAckFailStreak = 0;
+  let directDiTxFallbackUntil = 0;
+  const pendingDiAcks = new Map();
   let workerOnline = false;
   let workerPollTimer = null;
   let workerRole = null; // 'owner' | 'emergency' | 'guest' | 'blocked'
@@ -3416,6 +3422,8 @@
 
   function stopOwnerLiveMqtt() {
     ownerLiveConnected = false;
+    pendingDiAcks.forEach((entry) => clearTimeout(entry.timer));
+    pendingDiAcks.clear();
     if (ownerLiveClient) {
       try { ownerLiveClient.end(true); } catch {}
       ownerLiveClient = null;
@@ -3452,7 +3460,7 @@
     ownerLiveClient = c;
     c.on('connect', () => {
       if (ownerLiveClient !== c) return;
-      c.subscribe(['byd/esp32/status', 'byd/di/telemetry', 'byd/di/location'], { qos: 1 }, (err) => {
+      c.subscribe(['byd/esp32/status', 'byd/di/telemetry', 'byd/di/delta', 'byd/di/ack', 'byd/di/location'], { qos: 1 }, (err) => {
         if (ownerLiveClient !== c) return;
         if (!err) {
           ownerLiveConnected = true;
@@ -3468,9 +3476,13 @@
         const obj = JSON.parse(payload.toString());
         const now = Date.now();
         if (topic === 'byd/esp32/status') lastLiveMsgTs.esp = now;
-        else if (topic === 'byd/di/telemetry') lastLiveMsgTs.di = now;
+        else if (topic === 'byd/di/telemetry' || topic === 'byd/di/delta') lastLiveMsgTs.di = now;
         else if (topic === 'byd/di/location') lastLiveMsgTs.loc = now;
-        handleIncomingMessage(topic, obj);
+        if (topic === 'byd/di/ack') {
+          handleDiAck(obj);
+          return;
+        }
+        handleIncomingMessage(topic === 'byd/di/delta' ? 'byd/di/telemetry' : topic, obj);
       } catch {}
     });
     const onDown = () => {
@@ -3607,12 +3619,62 @@
       setCarIconOnline(false);
     }
     const activeDiStale = isChargingTelemetry ? DI_CHARGING_STALE_MS : DI_STALE_MS;
-    if (confirmedOn && diLastSeenAt > 0 && now - diLastSeenAt > activeDiStale) {
+    if ((confirmedOn || diOnline) && diLastSeenAt > 0 && now - diLastSeenAt > activeDiStale) {
       diLastSeenAt = 0;
+      diOnline = false;
       isChargingTelemetry = false;
-      updateConfirmedCarOn(false, true);
+      const espStillOn = esp32Online && esp32CarOn === true && (now - esp32CarOnAt < ESP32_STALE_MS);
+      if (!espStillOn) updateConfirmedCarOn(false, true);
     }
   }, 15000);
+
+  function handleDiAck(ack) {
+    if (!ack || typeof ack !== 'object') return;
+    const cmdId = String(ack.cmd_id || '');
+    if (cmdId && pendingDiAcks.has(cmdId)) {
+      const entry = pendingDiAcks.get(cmdId);
+      clearTimeout(entry.timer);
+      pendingDiAcks.delete(cmdId);
+      directDiAckFailStreak = 0;
+    }
+    if (ack.ok === false) {
+      if (ack.msg === 'control_disabled') showToast('⚠️ Управление выключено в BydBridge');
+      else showToast('⚠️ Команда не выполнена авто');
+    }
+  }
+
+  function clearPendingDiAck(cmdId) {
+    if (!cmdId || !pendingDiAcks.has(cmdId)) return;
+    const entry = pendingDiAcks.get(cmdId);
+    clearTimeout(entry.timer);
+    pendingDiAcks.delete(cmdId);
+  }
+
+  function trackPendingDiAck(cmdId, action) {
+    if (!cmdId) return;
+    clearPendingDiAck(cmdId);
+    const timer = setTimeout(() => {
+      pendingDiAcks.delete(cmdId);
+      directDiAckFailStreak++;
+      if (directDiAckFailStreak >= 2) {
+        directDiTxFallbackUntil = Date.now() + 60_000;
+        directDiAckFailStreak = 0;
+        showToast('⚠️ Нет ACK по WSS — резерв через сервер (60с)');
+      }
+    }, 4500);
+    pendingDiAcks.set(cmdId, { timer, action, startedAt: Date.now() });
+  }
+
+  function canUseDirectDiWss() {
+    return (
+      isWorkerModeActive() &&
+      workerRole === 'owner' &&
+      ownerLiveConnected &&
+      ownerLiveClient &&
+      ownerLiveClient.connected &&
+      Date.now() >= directDiTxFallbackUntil
+    );
+  }
 
   function handleIncomingMessage(topic, d) {
     if (!d || typeof d !== 'object') return;
@@ -3622,7 +3684,17 @@
       const isEspOffline = d.offline === true || d.online === false || (espTs > 0 && now - espTs > ESP32_STALE_MS);
       setCarIconOnline(!isEspOffline, espTs > 0 ? espTs : now);
       if (d.voltage !== undefined) updateVbat(Number(d.voltage));
-      if (!isEspOffline && d.car_on !== undefined) updateConfirmedCarOn(!!d.car_on, false, espTs || now);
+      if (!isEspOffline && d.car_on !== undefined) {
+        esp32CarOn = !!d.car_on;
+        esp32CarOnAt = now;
+        // Мгновенно отражаем включение по делителю ESP32 ещё до старта DiLink;
+        // выключение сбрасываем, если BydBridge не подтверждает работу
+        if (esp32CarOn || !diOnline) {
+          updateConfirmedCarOn(esp32CarOn, false, espTs || now);
+        }
+      } else if (isEspOffline) {
+        esp32CarOn = null;
+      }
       if (d.doors_unlocked !== undefined) setLockUI(!d.doors_unlocked);
       if (d.doors) updateCarDoors(d.doors);
       if (d.trunk_open !== undefined) updateTrunkState(!!d.trunk_open);
@@ -3630,31 +3702,41 @@
       if (d.tpms) updateTpms(d.tpms.fl, d.tpms.fr, d.tpms.rl, d.tpms.rr);
     }
     if (topic === 'byd/di/telemetry') {
-      const incomingCharging =
-        d.is_charging === true ||
-        d.is_charging === 1 ||
-        d.charge_gun_connected === true ||
-        Number(d.charge_gun) >= 2 ||
-        Number(d.charging_state) === 1;
-      const staleLimit = incomingCharging ? DI_CHARGING_STALE_MS : DI_STALE_MS;
-      const diTs = Number(d.ts || d._ts || 0);
-      const isDiOffline = d.offline === true || (diTs > 0 && now - diTs > staleLimit);
-      const chargingChanged = (
+      const hasChargingField =
         d.is_charging !== undefined ||
         d.charge_gun_connected !== undefined ||
         d.charge_gun !== undefined ||
-        d.charging_state !== undefined
-      ) && (incomingCharging !== isChargingTelemetry);
+        d.charging_state !== undefined;
+      const incomingCharging = hasChargingField
+        ? (
+            d.is_charging === true ||
+            d.is_charging === 1 ||
+            d.charge_gun_connected === true ||
+            Number(d.charge_gun) >= 2 ||
+            Number(d.charging_state) === 1
+          )
+        : isChargingTelemetry;
+      const staleLimit = incomingCharging ? DI_CHARGING_STALE_MS : DI_STALE_MS;
+      const diTs = Number(d.ts || d._ts || 0);
+      const isDiOffline = d.offline === true || (diTs > 0 && now - diTs > staleLimit);
+      const chargingChanged = hasChargingField && (incomingCharging !== isChargingTelemetry);
 
       if (isDiOffline) {
+        diOnline = false;
         diLastSeenAt = 0;
         isChargingTelemetry = false;
-        updateConfirmedCarOn(false, true, diTs || now);
-      } else {
-        diLastSeenAt = diTs > 0 ? diTs : now;
-        if (d.is_charging !== undefined || d.charge_gun_connected !== undefined || d.charge_gun !== undefined || d.charging_state !== undefined) {
-          isChargingTelemetry = incomingCharging;
+        const espStillOn = esp32Online && esp32CarOn === true && (now - esp32CarOnAt < 15_000);
+        if (!espStillOn) {
+          updateConfirmedCarOn(false, true, diTs || now);
+        } else {
+          diClimateSynced = false;
+          diSeatsSynced = false;
+          renderComfort();
         }
+      } else {
+        diOnline = true;
+        diLastSeenAt = diTs > 0 ? diTs : now;
+        if (hasChargingField) isChargingTelemetry = incomingCharging;
         if (d.car_on !== undefined) updateConfirmedCarOn(!!d.car_on, false, diTs || now);
       }
 
@@ -4054,7 +4136,7 @@
     }
     client.on('connect', () => {
       renderComfort();
-      client.subscribe(['byd/esp32/status', 'byd/di/telemetry', 'byd/di/location'], (err) => {
+      client.subscribe(['byd/esp32/status', 'byd/di/telemetry', 'byd/di/delta', 'byd/di/ack', 'byd/di/location'], (err) => {
         if (err) showToast('❌ Ошибка подписки (ACL): ' + (err.message || err));
         else showToast('✅ Подключено');
       });
@@ -4069,7 +4151,12 @@
     });
     client.on('message', (topic, payload) => {
       try {
-        handleIncomingMessage(topic, JSON.parse(payload.toString()));
+        const obj = JSON.parse(payload.toString());
+        if (topic === 'byd/di/ack') {
+          handleDiAck(obj);
+          return;
+        }
+        handleIncomingMessage(topic === 'byd/di/delta' ? 'byd/di/telemetry' : topic, obj);
       } catch {}
     });
   }
@@ -4155,9 +4242,51 @@
 
     try {
       if (isWorkerModeActive()) {
-        workerPublish(item.topic, item.payload, (err, timedOut) => finish(err, timedOut));
+        // Контур комфорта (byd/di/cmd) идёт напрямую по живому WSS владельца (с авторезервом через Worker);
+        // контур безопасности (byd/esp32/cmd) ВСЕГДА идёт строго через Cloudflare Worker.
+        if (item.topic === 'byd/di/cmd' && canUseDirectDiWss()) {
+          let cmdId = '';
+          let action = '';
+          let wirePayload = item.payload;
+          try {
+            const parsed = JSON.parse(item.payload);
+            action = String(parsed.action || '');
+            cmdId = 'c_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+            parsed.cmd_id = cmdId;
+            wirePayload = JSON.stringify(parsed);
+          } catch {}
+          if (cmdId) trackPendingDiAck(cmdId, action);
+          ownerLiveClient.publish(item.topic, wirePayload, { qos: 1 }, (err) => {
+            if (err) {
+              clearPendingDiAck(cmdId);
+              directDiAckFailStreak++;
+              if (directDiAckFailStreak >= 2) directDiTxFallbackUntil = Date.now() + 60_000;
+              workerPublish(item.topic, item.payload, (wErr, timedOut) => finish(wErr, timedOut));
+              return;
+            }
+            finish(null, false);
+          });
+        } else {
+          workerPublish(item.topic, item.payload, (err, timedOut) => finish(err, timedOut));
+        }
       } else {
-        client.publish(item.topic, item.payload, { qos: 1 }, (err) => finish(err, false));
+        let cmdId = '';
+        let action = '';
+        let wirePayload = item.payload;
+        if (item.topic === 'byd/di/cmd') {
+          try {
+            const parsed = JSON.parse(item.payload);
+            action = String(parsed.action || '');
+            cmdId = 'c_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+            parsed.cmd_id = cmdId;
+            wirePayload = JSON.stringify(parsed);
+          } catch {}
+          if (cmdId) trackPendingDiAck(cmdId, action);
+        }
+        client.publish(item.topic, wirePayload, { qos: 1 }, (err) => {
+          if (err && cmdId) clearPendingDiAck(cmdId);
+          finish(err, false);
+        });
       }
     } catch (e) {
       finish(e, false);
