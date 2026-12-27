@@ -2836,6 +2836,16 @@
     <div class="access-err" id="emergencyCmdMsg"></div>
   </div>
 
+  <div class="access-card" id="accessPairView" style="display:none;">
+    <div class="access-icon">🔐</div>
+    <h2>Привязка телефона</h2>
+    <p>Введите секретный код привязки (DEVICE_PAIR_CODE). Пароли EMQX на телефоне не хранятся.</p>
+    <input id="pairNameInput" type="text" class="access-input" placeholder="Название телефона" maxlength="48" autocomplete="off" style="margin-bottom:8px;">
+    <input id="pairCodeInput" type="password" class="access-input" placeholder="Код привязки" maxlength="64" autocomplete="off">
+    <button type="button" class="access-btn-primary" id="pairSubmitBtn" onclick="submitDevicePair()">Привязать</button>
+    <div class="access-err" id="pairErr"></div>
+  </div>
+
   <div class="access-card" id="accessBlockedView" style="display:none;">
     <div class="access-icon">⛔</div>
     <h2 id="accessBlockedTitle">Доступ ограничен</h2>
@@ -3842,13 +3852,38 @@
   }
 
   // ================= ЗАЩИЩЁННЫЙ РЕЖИМ (CLOUDFLARE WORKER) =================
+  function isNativeApk() {
+    return !!(window.SongKeyNative && typeof window.SongKeyNative.getDeviceToken === 'function');
+  }
+  function getNativeDeviceToken() {
+    try { return isNativeApk() ? String(window.SongKeyNative.getDeviceToken() || '') : ''; }
+    catch { return ''; }
+  }
+  function clearNativeDeviceToken() {
+    try { if (isNativeApk() && typeof window.SongKeyNative.clearDeviceToken === 'function') window.SongKeyNative.clearDeviceToken(); } catch {}
+  }
+
   function showAccessView(viewId) {
     const overlay = document.getElementById('accessOverlay');
-    ['accessLoadingView', 'accessGuestView', 'accessEmergencyView', 'accessBlockedView'].forEach((id) => {
+    ['accessLoadingView', 'accessGuestView', 'accessEmergencyView', 'accessPairView', 'accessBlockedView'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.style.display = id === viewId ? 'block' : 'none';
     });
     if (overlay) overlay.classList.add('open');
+  }
+
+  function showDevicePairView(errMsg) {
+    const nameEl = document.getElementById('pairNameInput');
+    if (nameEl && !nameEl.value) {
+      try {
+        nameEl.value = isNativeApk() && window.SongKeyNative.getDeviceName ? String(window.SongKeyNative.getDeviceName() || '') : 'Android';
+      } catch { nameEl.value = 'Android'; }
+    }
+    const codeEl = document.getElementById('pairCodeInput');
+    if (codeEl) codeEl.value = '';
+    const errEl = document.getElementById('pairErr');
+    if (errEl) errEl.textContent = errMsg || '';
+    showAccessView('accessPairView');
   }
 
   function hideAccessOverlay() {
@@ -3865,17 +3900,52 @@
   }
 
   async function workerFetch(workerUrl, path, opts) {
-    const initData = window.Telegram?.WebApp?.initData || '';
+    const headers = { 'Content-Type': 'application/json' };
+    if (!(opts && opts.skipAuth)) {
+      const initData = window.Telegram?.WebApp?.initData || '';
+      const devToken = !initData ? getNativeDeviceToken() : '';
+      if (initData) headers['X-Telegram-Init-Data'] = initData;
+      else if (devToken) headers['X-Device-Token'] = devToken;
+    }
     const res = await fetch(`${workerUrl}${path}`, {
       method: (opts && opts.method) || 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Telegram-Init-Data': initData,
-      },
+      headers,
       body: opts && opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
     });
     const data = await res.json().catch(() => ({ ok: false, error: 'Ошибка ответа сервера' }));
     return { ok: res.ok && data.ok !== false, status: res.status, data };
+  }
+
+  async function submitDevicePair() {
+    const workerUrl = getActiveWorkerUrl();
+    const codeEl = document.getElementById('pairCodeInput');
+    const nameEl = document.getElementById('pairNameInput');
+    const errEl = document.getElementById('pairErr');
+    const btn = document.getElementById('pairSubmitBtn');
+    const code = String(codeEl?.value || '').trim();
+    const name = String(nameEl?.value || '').trim() || 'Android';
+    if (!code) { errEl.textContent = 'Введите код привязки'; return; }
+    errEl.textContent = '';
+    btn.disabled = true;
+    try {
+      const r = await workerFetch(workerUrl, '/api/device/pair', {
+        method: 'POST',
+        skipAuth: true,
+        body: { code, name },
+      });
+      if (!r.ok || !r.data?.token) {
+        errEl.textContent = r.data?.error || 'Не удалось привязать устройство';
+        return;
+      }
+      if (isNativeApk() && window.SongKeyNative.saveDeviceToken) {
+        window.SongKeyNative.saveDeviceToken(String(r.data.token));
+      }
+      startWorkerSession(workerUrl);
+    } catch {
+      errEl.textContent = 'Ошибка связи с сервером';
+    } finally {
+      btn.disabled = false;
+    }
   }
 
   function renderEmergencyCountdown() {
@@ -3917,7 +3987,12 @@
     showAccessView('accessLoadingView');
 
     const initData = window.Telegram?.WebApp?.initData || '';
-    if (!initData) {
+    const devToken = !initData ? getNativeDeviceToken() : '';
+    if (!initData && !devToken) {
+      if (isNativeApk()) {
+        showDevicePairView('');
+        return;
+      }
       showBlockedScreen('Откройте в Telegram', 'Защищённый режим работает только при запуске миниапа внутри Telegram.');
       return;
     }
@@ -3925,6 +4000,11 @@
     try {
       const r = await workerFetch(workerUrl, '/api/auth/check', { method: 'POST' });
       if (!r.ok) {
+        if (r.status === 401 && isNativeApk()) {
+          clearNativeDeviceToken();
+          showDevicePairView(r.data?.error || 'Токен отозван. Введите код привязки заново.');
+          return;
+        }
         showBlockedScreen('Нет доступа к серверу', r.data?.error || 'Не удалось проверить доступ. Проверьте связь.');
         return;
       }
@@ -3972,6 +4052,12 @@
           workerOnline = false;
           setCarIconOnline(false);
           renderComfort();
+          if (r.status === 401 && isNativeApk()) {
+            stopWorkerPolling();
+            stopOwnerLiveMqtt();
+            clearNativeDeviceToken();
+            showDevicePairView('Доступ этого устройства отозван.');
+          }
         }
         return false;
       }
