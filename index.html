@@ -610,18 +610,28 @@
     .map-placeholder.hidden { display: none; }
     .map-placeholder-icon { font-size: 28px; margin-bottom: 6px; }
 
+    .map-bottom-actions {
+      position: absolute; bottom: 26px; left: 12px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      z-index: 5; pointer-events: none;
+    }
+    .map-find-btn,
     .map-route-pill {
-      position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%);
+      pointer-events: auto;
+      font-family: inherit;
       background: rgba(255,255,255,0.96); border: 1px solid rgba(255,255,255,0.9);
-      border-radius: 999px; padding: 8px 16px;
-      font-size: 12.5px; font-weight: 600; color: #1A1D21;
+      border-radius: 999px; padding: 8px 13px;
+      font-size: 12px; font-weight: 600; color: #1A1D21;
       box-shadow: 0 4px 14px rgba(0,0,0,0.2);
-      cursor: pointer; z-index: 5;
-      display: none; align-items: center; gap: 6px; white-space: nowrap;
+      cursor: pointer; align-items: center; gap: 6px; white-space: nowrap;
       transition: transform 0.1s, background 0.15s;
     }
-    .map-route-pill.visible { display: flex; }
-    .map-route-pill:active { transform: translateX(-50%) scale(0.94); background: #E4E8EC; }
+    .map-find-btn { display: inline-flex; }
+    .map-find-btn svg { width: 14px; height: 14px; color: #2596BE; flex-shrink: 0; }
+    .map-find-btn:active,
+    .map-route-pill:active { transform: scale(0.94); background: #E4E8EC; }
+    .map-route-pill { display: none; margin-left: auto; }
+    .map-route-pill.visible { display: inline-flex; }
     .pager-dots { display: flex; justify-content: center; gap: 10px; margin: 8px 0 10px; }
     .pager-dots span {
       width: 7px; height: 7px; border-radius: 50%; background: #C4C9CC;
@@ -1950,7 +1960,17 @@
           <div class="map-placeholder-icon">📍</div>
           <div>Ожидание GPS…</div>
         </div>
-        <button class="map-route-pill" id="mapRoutePill">🧭 Проложить маршрут</button>
+        <div class="map-bottom-actions">
+          <button type="button" class="map-find-btn" id="mapFindCarBtn" aria-label="Найти авто">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 5L6 9H3v6h3l5 4V5z"/>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+            </svg>
+            <span>Найти авто</span>
+          </button>
+          <button type="button" class="map-route-pill" id="mapRoutePill">🧭 Проложить маршрут</button>
+        </div>
       </div>
     </div>
 
@@ -3041,8 +3061,17 @@
       () => openExternalRoute(lat, lon));
   }
 
+  function requestFindCar() {
+    // Заглушка: будет подключено к команде ESP32 (трёхкратное нажатие закрытия ЦЗ с паузами).
+    showToast('🔔 «Найти авто» будет подключено через ESP32');
+  }
+
   document.getElementById('mapPlaceholder').addEventListener('click', () => {
     if (!lastCarPos) showToast('📍 Ожидание GPS координат…');
+  });
+  document.getElementById('mapFindCarBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    requestFindCar();
   });
   document.getElementById('mapRoutePill').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -3243,16 +3272,30 @@
     const drawX = (cropState.vpW / 2 + cropState.cx) * k - dispW / 2;
     const drawY = (cropState.vpH / 2 + cropState.cy) * k - dispH / 2;
     ctx.drawImage(cropState.img, drawX, drawY, dispW, dispH);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-    if (safeStorage.set('byd_car_photo_v3', dataUrl)) {
+    let dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    let saved = safeStorage.set('byd_car_photo_v3', dataUrl);
+    if (!saved) {
+      const fOutW = 680;
+      const fOutH = Math.round(fOutW * cropState.vpH / cropState.vpW);
+      const fc = document.createElement('canvas');
+      fc.width = fOutW; fc.height = fOutH;
+      const fctx = fc.getContext('2d');
+      fctx.fillStyle = '#DCE7EC'; fctx.fillRect(0, 0, fOutW, fOutH);
+      fctx.drawImage(canvas, 0, 0, fOutW, fOutH);
+      dataUrl = fc.toDataURL('image/jpeg', 0.72);
+      saved = safeStorage.set('byd_car_photo_v3', dataUrl);
+    }
+    if (saved) {
       showCustomPhoto(dataUrl); cropModal.classList.remove('open'); showToast('✅ Фото сохранено');
-    } else showToast('⚠️ Не удалось сохранить фото');
+    } else showToast('⚠️ Не удалось сохранить фото (недостаточно памяти)');
   });
   photoInput.addEventListener('change', () => {
     const file = photoInput.files?.[0]; if (!file) return;
     const reader = new FileReader();
+    reader.onerror = () => showToast('⚠️ Не удалось прочитать выбранное фото');
     reader.onload = (e) => {
       const tmp = new Image();
+      tmp.onerror = () => showToast('⚠️ Формат фото не поддерживается (попробуйте JPG/PNG)');
       tmp.onload = () => {
         const maxSide = 1600; let w = tmp.width, h = tmp.height;
         if (Math.max(w, h) > maxSide) { const s = maxSide / Math.max(w, h); w = Math.round(w * s); h = Math.round(h * s); }
@@ -3750,9 +3793,11 @@
         if (d.car_on !== undefined) updateConfirmedCarOn(!!d.car_on, false, diTs || now);
       }
 
-      // Мощность зарядки для AC и DC портов (обновляем раз в 30 сек)
+      const isDeltaMsg = d.delta === true;
+
+      // Мощность зарядки для AC и DC портов (снимки раз в 30 сек, живая дельта ±0.5 кВт — сразу)
       if (d.charge_power !== undefined || (d.charge_current !== undefined && d.hv_voltage !== undefined)) {
-        const allowPwr = lastChargePowerVal === null || chargingChanged || isDiOffline || now - lastChargePowerUiUpdateAt >= CHARGE_POWER_REFRESH_MS;
+        const allowPwr = isDeltaMsg || lastChargePowerVal === null || chargingChanged || isDiOffline || now - lastChargePowerUiUpdateAt >= CHARGE_POWER_REFRESH_MS;
         if (allowPwr) {
           let pVal = d.charge_power !== undefined ? Number(d.charge_power) : NaN;
           if ((!Number.isFinite(pVal) || pVal <= 0) && d.charge_current !== undefined && d.hv_voltage !== undefined) {
@@ -3783,7 +3828,7 @@
         }
       }
 
-      // Батарея (soc / range / voltage / hv_voltage) — обновляем раз в 5 минут
+      // Батарея (soc / range / voltage / hv_voltage) — снимки раз в 5 минут, живая дельта soc ±1% — сразу
       const allowBatteryRefresh =
         lastSocDisplayed === null ||
         chargingChanged ||
@@ -3805,13 +3850,13 @@
           updatedAnyBattery = true;
         }
       }
-      if (d.soc !== undefined && allowBatteryRefresh) {
+      if (d.soc !== undefined && (allowBatteryRefresh || isDeltaMsg)) {
         const socNum = Number(d.soc);
         if (Number.isFinite(socNum)) {
           lastSocDisplayed = socNum;
           document.getElementById('socVal').textContent = Math.round(socNum) + '%';
           document.getElementById('socBarFill').style.width = Math.min(100, Math.max(0, socNum)) + '%';
-          updatedAnyBattery = true;
+          if (allowBatteryRefresh) updatedAnyBattery = true;
         }
       }
       if (updatedAnyBattery) lastBatteryUiUpdateAt = now;
