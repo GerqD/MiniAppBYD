@@ -44,7 +44,7 @@
     .menu-btn:active { transform: scale(0.94); background: rgba(255,255,255,0.28); }
     .menu-btn svg { width: 20px; height: 20px; stroke: #FFFFFF; fill: none; stroke-width: 2.2; stroke-linecap: round; }
     .header-bottom-row {
-      display: flex; align-items: flex-start; justify-content: space-between;
+      display: flex; align-items: flex-end; justify-content: space-between;
       gap: 10px; margin-top: 2px;
     }
     .car-off-badge {
@@ -53,9 +53,9 @@
       align-items: flex-start;
       gap: 2px;
       margin-left: auto;
-      flex: 0 1 auto;
-      min-width: 0;
-      max-width: 245px;
+      flex: 0 0 auto;
+      width: var(--vbat-badge-w, 152px);
+      max-width: var(--vbat-badge-w, 152px);
       padding: 6px 10px;
       border-radius: 10px;
       background: rgba(20, 32, 40, 0.34);
@@ -70,7 +70,7 @@
       overflow-wrap: break-word;
     }
     .car-off-badge.visible { display: flex; }
-    .car-off-title { font-weight: 700; color: #FFFFFF; white-space: nowrap; }
+    .car-off-title { font-weight: 700; color: #FFFFFF; white-space: normal; }
     .car-off-line { color: rgba(244, 249, 252, 0.92); }
 
     .car-status-btn {
@@ -125,7 +125,7 @@
       to   { transform: translate(-50%, -50%) rotate(360deg); }
     }
 
-    .range-row { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; flex-wrap: nowrap; }
+    .range-row { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 8px; flex-wrap: nowrap; }
     .range-val { font-size: 38px; font-weight: 700; letter-spacing: -1px; line-height: 1; text-shadow: 0 1px 4px rgba(0,0,0,0.15); }
     .range-val small { font-size: 17px; font-weight: 500; margin-left: 3px; }
     .soc-wrap { display: flex; flex-direction: column; align-items: flex-start; }
@@ -142,13 +142,13 @@
       stroke-linecap: round; stroke-linejoin: round;
       filter: drop-shadow(0 0 5px rgba(76, 217, 100, 0.45));
     }
-    .soc-val .soc-charge-power {
+    .soc-wrap .soc-charge-power {
       display: none;
       font-family: inherit;
-      font-size: 21px; font-weight: 600;
-      line-height: inherit;
-      letter-spacing: inherit;
-      margin-left: 3px;
+      font-size: 13.5px; font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: 0;
+      margin: 0 0 2px 24px;
       background-image: linear-gradient(90deg, #22C55E 0%, #86EFAC 50%, #22C55E 100%);
       background-size: 200% 100%;
       background-position: 200% 0;
@@ -181,7 +181,7 @@
       animation: socPlugPulse 2.2s ease-in-out infinite;
     }
     .soc-wrap.charging.has-power .soc-charge-power {
-      display: inline-block;
+      display: block;
     }
     @keyframes socBoltShimmer {
       0%   { transform: translateX(-24px); }
@@ -1750,6 +1750,7 @@
     <div class="range-row">
       <div class="range-val" id="rangeVal">581<small>km</small></div>
       <div class="soc-wrap" id="socWrap">
+        <span class="soc-charge-power" id="socChargePower"></span>
         <div class="soc-val">
           <svg class="soc-bolt" viewBox="0 0 24 24" aria-hidden="true">
             <defs>
@@ -1775,7 +1776,6 @@
             <path d="M6.5 7h11v4.2a5.5 5.5 0 0 1-11 0V7z"/>
             <path d="M12 16.7v1.8a2.6 2.6 0 0 0 2.6 2.6H20"/>
           </svg>
-          <span class="soc-charge-power" id="socChargePower"></span>
         </div>
         <div class="soc-bar"><div class="soc-bar-fill" id="socBarFill"></div></div>
       </div>
@@ -3386,19 +3386,28 @@
     safeStorage.set('byd_last_off_v1', JSON.stringify(lastOffSnapshot));
   }
 
+  function syncCarOffBadgeWidth() {
+    const vbat = document.getElementById('vbatRow');
+    if (!vbat) return;
+    const w = Math.ceil(vbat.getBoundingClientRect().width);
+    if (w > 0) document.documentElement.style.setProperty('--vbat-badge-w', w + 'px');
+  }
+  window.addEventListener('resize', syncCarOffBadgeWidth);
+
   function renderCarOffBadge() {
     const badge = document.getElementById('carOffBadge');
     if (!badge) return;
+    syncCarOffBadgeWidth();
     if (confirmedOn || !lastOffSnapshot || !Number.isFinite(lastOffSnapshot.ts) || lastOffSnapshot.ts <= 0) {
       badge.classList.remove('visible');
       return;
     }
     const dt = new Date(lastOffSnapshot.ts);
     const pad = (n) => String(n).padStart(2, '0');
-    const timeStr = `${pad(dt.getHours())}.${pad(dt.getMinutes())}`;
+    const timeStr = `${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
     const dateStr = `${pad(dt.getDate())}.${pad(dt.getMonth() + 1)}`;
     const o = lastOffSnapshot.open || {};
-    const lines = [{ text: `BYD выключен в ${timeStr} ${dateStr}`, title: true }];
+    const lines = [{ text: `BYD отключен ${dateStr} в\u00A0${timeStr}.`, title: true }];
     if (o.lf && o.rf) lines.push({ text: 'Открыта дверь вод./пасс.' });
     else if (o.lf) lines.push({ text: 'Открыта дверь вод.' });
     else if (o.rf) lines.push({ text: 'Открыта дверь пасс.' });
@@ -4408,6 +4417,7 @@
     if (v >= 12.6) row.classList.add('vbat-ok');
     else if (v >= 12.0) row.classList.add('vbat-warn');
     else row.classList.add('vbat-crit');
+    syncCarOffBadgeWidth();
   }
 
   // ================= ПОСЛЕДОВАТЕЛЬНАЯ ОЧЕРЕДЬ MQTT =================
