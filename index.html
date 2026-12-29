@@ -1533,57 +1533,146 @@
 
     .access-overlay {
       position: fixed; inset: 0; z-index: 400;
-      display: none; align-items: center; justify-content: center; padding: 20px;
-      background: linear-gradient(180deg, rgba(11, 20, 28, 0.94) 0%, rgba(16, 30, 40, 0.97) 100%);
-      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      display: none; align-items: center; justify-content: center; padding: 24px 20px 32px;
+      background:
+        radial-gradient(ellipse 95% 44% at 50% 34%, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0) 70%),
+        linear-gradient(180deg, #3A7D96 0%, #4E8EA5 22%, #84B4C5 44%, #C9DFE6 62%, #EDF4F6 78%, #F7FAFB 100%);
+      overflow-y: auto;
     }
     .access-overlay.open { display: flex; }
     .access-card {
-      width: 100%; max-width: 340px; border-radius: 24px; padding: 24px 20px;
-      background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: 0 20px 50px rgba(0,0,0,0.45); color: #F2F7FA; text-align: center;
+      width: 100%; max-width: 348px; border-radius: 26px; padding: 28px 22px 24px;
+      background: rgba(255, 255, 255, 0.82); border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow:
+        0 20px 46px rgba(24, 54, 68, 0.18),
+        0 4px 12px rgba(24, 54, 68, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      color: #16242C; text-align: center;
+      transition: transform 0.2s ease;
     }
-    .access-card h2 { margin: 0 0 8px; font-size: 20px; font-weight: 700; color: #fff; }
-    .access-card p { margin: 0 0 16px; font-size: 13.5px; line-height: 1.45; color: rgba(229, 236, 240, 0.8); }
+    .access-card.shake { animation: accessCardShake 0.34s ease; }
+    @keyframes accessCardShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .access-card h2 {
+      margin: 0 0 6px; font-size: 22px; font-weight: 700;
+      letter-spacing: -0.3px; color: #16242C;
+    }
+    .access-card p {
+      margin: 0 0 20px; font-size: 13.5px; font-weight: 400;
+      line-height: 1.45; color: #5C6F7B;
+    }
     .access-icon {
-      width: 52px; height: 52px; border-radius: 16px; margin: 0 auto 14px;
+      width: 62px; height: 62px; border-radius: 20px; margin: 0 auto 14px;
       display: flex; align-items: center; justify-content: center;
-      background: rgba(37, 150, 190, 0.22); border: 1px solid rgba(37, 150, 190, 0.4);
-      font-size: 24px;
+      background: linear-gradient(145deg, #2DA7D1 0%, #2596BE 55%, #1B7A9C 100%);
+      box-shadow:
+        0 10px 22px rgba(37, 150, 190, 0.32),
+        inset 0 1px 1px rgba(255, 255, 255, 0.45);
+      color: #FFFFFF;
     }
+    .access-icon svg {
+      width: 28px; height: 28px;
+      fill: none; stroke: currentColor; stroke-width: 2.1;
+      stroke-linecap: round; stroke-linejoin: round;
+    }
+    .access-icon.blocked {
+      background: linear-gradient(145deg, #DF6E68 0%, #C6534D 55%, #A63E38 100%);
+      box-shadow:
+        0 10px 22px rgba(198, 83, 77, 0.28),
+        inset 0 1px 1px rgba(255, 255, 255, 0.35);
+    }
+    .access-field { text-align: left; margin-bottom: 12px; }
+    .access-field-label {
+      display: block; margin: 0 0 6px 2px;
+      font-size: 12px; font-weight: 600; color: #4A606D;
+    }
+    .access-input-wrap { position: relative; display: flex; align-items: center; }
     .access-input {
       width: 100%; padding: 13px 14px; border-radius: 14px; box-sizing: border-box;
-      border: 1px solid rgba(255,255,255,0.22); background: rgba(0,0,0,0.28);
-      color: #fff; font-size: 18px; font-weight: 700; text-align: center;
-      letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 12px;
-      font-family: ui-monospace, monospace;
+      border: 1px solid rgba(132, 165, 180, 0.42);
+      background: rgba(244, 248, 250, 0.92);
+      color: #16242C; font-family: inherit;
+      font-size: 15px; font-weight: 600; text-align: left;
+      outline: none;
+      box-shadow: inset 0 1px 2px rgba(22, 46, 58, 0.05);
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
     }
-    .access-input:focus { outline: none; border-color: #4CD964; }
+    .access-input::placeholder { color: #8CA0AC; font-weight: 400; }
+    .access-input:focus {
+      background: #FFFFFF; border-color: #2596BE;
+      box-shadow: 0 0 0 3px rgba(37, 150, 190, 0.16);
+    }
+    .access-input.password { padding-right: 44px; letter-spacing: 0.12em; }
+    .access-eye-btn {
+      position: absolute; right: 8px; width: 32px; height: 32px;
+      border: none; border-radius: 10px; background: transparent;
+      color: #6B808C; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; padding: 0;
+    }
+    .access-eye-btn:active { background: rgba(37, 150, 190, 0.12); color: #2596BE; }
+    .access-eye-btn svg {
+      width: 18px; height: 18px;
+      fill: none; stroke: currentColor; stroke-width: 2;
+      stroke-linecap: round; stroke-linejoin: round;
+    }
     .access-btn-primary {
       width: 100%; border: none; border-radius: 14px; padding: 13px 16px;
-      background: #2596BE; color: #fff; font-size: 15px; font-weight: 700;
-      cursor: pointer; transition: transform 0.1s, opacity 0.15s;
+      background: linear-gradient(180deg, #2BA0C9 0%, #2596BE 100%);
+      color: #FFFFFF; font-family: inherit;
+      font-size: 15px; font-weight: 600; letter-spacing: 0.01em;
+      cursor: pointer; box-shadow: 0 8px 20px rgba(37, 150, 190, 0.28);
+      transition: transform 0.1s ease, filter 0.15s ease, opacity 0.15s ease;
     }
-    .access-btn-primary:active { transform: scale(0.98); }
+    .access-btn-primary:active { transform: scale(0.98); filter: brightness(0.95); }
     .access-btn-primary:disabled { opacity: 0.55; cursor: default; }
     .access-err {
-      margin-top: 10px; font-size: 13px; color: #FF8A80; min-height: 18px;
+      margin: 2px 0 12px; padding: 8px 12px; border-radius: 12px;
+      background: #FEECEC; border: 1px solid #F6CBCB; color: #B84C46;
+      font-size: 12.5px; font-weight: 500; text-align: left;
+    }
+    .access-err:empty { display: none; }
+    .access-loading-dots {
+      display: inline-flex; gap: 6px; margin-top: 4px; align-items: center; justify-content: center;
+    }
+    .access-loading-dots span {
+      width: 7px; height: 7px; border-radius: 50%; background: #2596BE; opacity: 0.35;
+      animation: accessDotPulse 1.2s ease-in-out infinite;
+    }
+    .access-loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .access-loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes accessDotPulse {
+      0%, 80%, 100% { opacity: 0.3; transform: scale(0.9); }
+      40% { opacity: 1; transform: scale(1.15); }
     }
     .emergency-meta {
       display: flex; justify-content: space-between; gap: 8px;
-      background: rgba(255,255,255,0.07); border-radius: 12px; padding: 10px 12px;
-      margin-bottom: 14px; font-size: 12.5px; color: #CFE0EA;
+      background: rgba(235, 246, 250, 0.9); border: 1px solid rgba(37, 150, 190, 0.2);
+      border-radius: 12px; padding: 10px 12px;
+      margin-bottom: 14px; font-size: 12.5px; font-weight: 600; color: #165B75;
     }
-    .emergency-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .emergency-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
     .emergency-cmd-btn {
-      border: 1px solid rgba(255,255,255,0.2); border-radius: 16px; padding: 16px 10px;
-      background: rgba(255,255,255,0.1); color: #fff; font-size: 14px; font-weight: 700;
+      border: 1px solid rgba(37, 150, 190, 0.28); border-radius: 16px; padding: 15px 10px;
+      background: rgba(244, 248, 250, 0.95); color: #16242C; font-family: inherit;
+      font-size: 13.5px; font-weight: 600;
       cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px;
-      transition: transform 0.1s, background 0.15s;
+      transition: transform 0.1s ease, background 0.15s ease;
     }
     .emergency-cmd-btn:active { transform: scale(0.96); }
     .emergency-cmd-btn.start {
-      background: rgba(76, 217, 100, 0.2); border-color: rgba(76, 217, 100, 0.5);
+      background: rgba(76, 217, 100, 0.16); border-color: rgba(34, 197, 94, 0.42);
+      color: #166534;
+    }
+    .emergency-cmd-btn svg {
+      width: 22px; height: 22px;
+      fill: none; stroke: currentColor; stroke-width: 2;
+      stroke-linecap: round; stroke-linejoin: round;
     }
     .emergency-cmd-btn:disabled { opacity: 0.45; cursor: default; }
 
@@ -1623,51 +1712,74 @@
   </style>
 </head>
 <body>
-<div id="ev992-splash">
-  <svg class="ev992-bolt" viewBox="0 0 100 120" width="136" height="164">
-    <defs>
-      <clipPath id="ev992-fill-clip">
-        <rect id="ev992-fill-rect" x="0" y="120" width="100" height="120" />
-      </clipPath>
-    </defs>
-    <!-- Зелёная заливка, поднимающаяся снизу вверх -->
-    <polygon points="56,6 16,66 48,66 38,114 84,52 52,52" fill="#22c55e" clip-path="url(#ev992-fill-clip)" />
-    <!-- Контур молнии без заливки -->
-    <polygon points="56,6 16,66 48,66 38,114 84,52 52,52" fill="none" stroke="#22c55e" stroke-width="3.5" stroke-linejoin="round" />
-  </svg>
-  <div class="ev992-title">EV992</div>
+<div id="app-splash" role="img" aria-label="Загрузка">
+  <div class="splash-battery">
+    <svg class="splash-battery-base" viewBox="0 0 180 296" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="64" y="16" width="52" height="20" rx="7" fill="#5C6F7B"/>
+      <rect x="34" y="40" width="112" height="232" rx="26" fill="none" stroke="#5C6F7B" stroke-width="11"/>
+      <polygon points="101,84 59,161 90,161 79,224 121,144 90,144" fill="#5C6F7B" stroke="#5C6F7B" stroke-width="3" stroke-linejoin="round"/>
+    </svg>
+    <div class="splash-battery-mask" aria-hidden="true">
+      <div class="splash-battery-spinner"></div>
+    </div>
+  </div>
 </div>
 
 <style>
-  #ev992-splash {
+  #app-splash {
     position: fixed;
     inset: 0;
-    background: linear-gradient(180deg, #3A7D96 0%, #4E8EA5 22%, #84B4C5 44%, #C9DFE6 62%, #EDF4F6 78%, #F7FAFB 100%);
+    background:
+      radial-gradient(ellipse 95% 44% at 50% 42%, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0) 70%),
+      linear-gradient(180deg, #3A7D96 0%, #4E8EA5 22%, #84B4C5 44%, #C9DFE6 62%, #EDF4F6 78%, #F7FAFB 100%);
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
     z-index: 99999;
-    transition: opacity 0.75s ease-out;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Roboto", sans-serif;
+    transition: opacity 0.65s ease-out;
   }
-  .ev992-bolt {
-    filter: drop-shadow(0 6px 18px rgba(34, 197, 94, 0.35));
-    margin-bottom: 24px;
+  .splash-battery {
+    position: relative;
+    width: 168px;
+    height: 276px;
   }
-  #ev992-fill-rect {
-    animation: ev992Charge 1.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  .splash-battery-base {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
   }
-  .ev992-title {
-    color: #1A1D21;
-    font-size: 42px;
-    font-weight: 800;
-    letter-spacing: 7px;
-    padding-left: 7px;
+  .splash-battery-mask {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 296'%3E%3Crect x='64' y='16' width='52' height='20' rx='7' fill='%23000'/%3E%3Crect x='34' y='40' width='112' height='232' rx='26' fill='none' stroke='%23000' stroke-width='11'/%3E%3Cpolygon points='101,84 59,161 90,161 79,224 121,144 90,144' fill='%23000' stroke='%23000' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 296'%3E%3Crect x='64' y='16' width='52' height='20' rx='7' fill='%23000'/%3E%3Crect x='34' y='40' width='112' height='232' rx='26' fill='none' stroke='%23000' stroke-width='11'/%3E%3Cpolygon points='101,84 59,161 90,161 79,224 121,144 90,144' fill='%23000' stroke='%23000' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E");
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: contain;
+    mask-size: contain;
   }
-  @keyframes ev992Charge {
-    0% { y: 120; }
-    100% { y: 0; }
+  .splash-battery-spinner {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 380px;
+    height: 380px;
+    transform: translate(-50%, -50%);
+    background: conic-gradient(
+      from 0deg,
+      rgba(34, 197, 94, 0) 0deg,
+      rgba(34, 197, 94, 0) 195deg,
+      #22C55E 255deg,
+      #4CD964 300deg,
+      #86EFAC 334deg,
+      rgba(134, 239, 172, 0) 360deg
+    );
+    animation: spinPerimeter 2.4s linear infinite;
   }
 </style>
 
@@ -2849,22 +2961,54 @@
 <!-- ЭКРАН ДОСТУПА / АВАРИЙНОГО ВХОДА -->
 <div class="access-overlay" id="accessOverlay">
   <div class="access-card" id="accessLoadingView">
-    <div class="access-icon">🔐</div>
+    <div class="access-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <rect x="4" y="11" width="16" height="10" rx="2.5"/>
+        <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+        <circle cx="12" cy="16" r="1.2" fill="currentColor" stroke="none"/>
+      </svg>
+    </div>
     <h2>Проверка доступа</h2>
-    <p>Подтверждаем ваш аккаунт Telegram…</p>
+    <p>Подтверждаем ваш аккаунт для доступа к BYD Song Plus EV…</p>
+    <div class="access-loading-dots" aria-hidden="true"><span></span><span></span><span></span></div>
   </div>
 
   <div class="access-card" id="accessGuestView" style="display:none;">
-    <div class="access-icon">🔑</div>
+    <div class="access-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <circle cx="8" cy="15" r="4"/>
+        <path d="M11 12l9-9"/>
+        <path d="M16 7l3 3"/>
+        <path d="M19 4l2 2"/>
+      </svg>
+    </div>
     <h2>Аварийный доступ</h2>
     <p>Этот аккаунт не является владельцем. Введите аварийный PIN-код для открытия и запуска авто.</p>
-    <input id="emergencyCodeInput" type="password" class="access-input" placeholder="PIN-КОД" maxlength="32" autocomplete="off">
-    <button type="button" class="access-btn-primary" id="emergencySubmitBtn" onclick="submitEmergencyCode()">Войти</button>
+    <div class="access-field">
+      <label class="access-field-label" for="emergencyCodeInput">PIN-код</label>
+      <div class="access-input-wrap">
+        <input id="emergencyCodeInput" type="password" class="access-input password" placeholder="Введите PIN-код" maxlength="32" autocomplete="off">
+        <button type="button" class="access-eye-btn" onclick="toggleAccessPassword('emergencyCodeInput', this)" aria-label="Показать или скрыть PIN-код">
+          <svg viewBox="0 0 24 24">
+            <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
+      </div>
+    </div>
     <div class="access-err" id="emergencyErr"></div>
+    <button type="button" class="access-btn-primary" id="emergencySubmitBtn" onclick="submitEmergencyCode()">Войти</button>
   </div>
 
   <div class="access-card" id="accessEmergencyView" style="display:none;">
-    <div class="access-icon">🚗</div>
+    <div class="access-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <path d="M5 17h14v-5l-2-5H7l-2 5v5z"/>
+        <circle cx="7.5" cy="17.5" r="1.5"/>
+        <circle cx="16.5" cy="17.5" r="1.5"/>
+        <path d="M5 12h14"/>
+      </svg>
+    </div>
     <h2>Аварийный режим</h2>
     <p>Доступны только открытие и запуск автомобиля. После исчерпания лимита доступ будет заблокирован.</p>
     <div class="emergency-meta">
@@ -2873,11 +3017,16 @@
     </div>
     <div class="emergency-actions">
       <button type="button" class="emergency-cmd-btn" id="emUnlockBtn" onclick="sendEmergencyCommand('DOORS_UNLOCK')">
-        <span>🔓</span>
+        <svg viewBox="0 0 24 24">
+          <rect x="4" y="11" width="16" height="10" rx="2.5"/>
+          <path d="M8 11V7a4 4 0 0 1 7.6-1.7"/>
+        </svg>
         <span>Открыть ЦЗ</span>
       </button>
       <button type="button" class="emergency-cmd-btn start" id="emStartBtn" onclick="sendEmergencyCommand('CAR_ON')">
-        <span>⚡</span>
+        <svg viewBox="0 0 24 24">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+        </svg>
         <span>Запустить авто</span>
       </button>
     </div>
@@ -2885,17 +3034,42 @@
   </div>
 
   <div class="access-card" id="accessPairView" style="display:none;">
-    <div class="access-icon">🔐</div>
-    <h2>Привязка телефона</h2>
-    <p>Введите секретный код привязки (DEVICE_PAIR_CODE). Пароли EMQX на телефоне не хранятся.</p>
-    <input id="pairNameInput" type="text" class="access-input" placeholder="Название телефона" maxlength="48" autocomplete="off" style="margin-bottom:8px;">
-    <input id="pairCodeInput" type="password" class="access-input" placeholder="Код привязки" maxlength="64" autocomplete="off">
-    <button type="button" class="access-btn-primary" id="pairSubmitBtn" onclick="submitDevicePair()">Привязать</button>
+    <div class="access-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <rect x="4" y="11" width="16" height="10" rx="2.5"/>
+        <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+        <circle cx="12" cy="16" r="1.2" fill="currentColor" stroke="none"/>
+      </svg>
+    </div>
+    <h2>Доступ к авто</h2>
+    <p>Введите код доступа, чтобы привязать телефон и управлять BYD Song Plus EV</p>
+    <div class="access-field">
+      <label class="access-field-label" for="pairNameInput">Название устройства</label>
+      <input id="pairNameInput" type="text" class="access-input" placeholder="Мой телефон" maxlength="48" autocomplete="off">
+    </div>
+    <div class="access-field">
+      <label class="access-field-label" for="pairCodeInput">Код доступа</label>
+      <div class="access-input-wrap">
+        <input id="pairCodeInput" type="password" class="access-input password" placeholder="Введите код" maxlength="64" autocomplete="off">
+        <button type="button" class="access-eye-btn" onclick="toggleAccessPassword('pairCodeInput', this)" aria-label="Показать или скрыть код">
+          <svg viewBox="0 0 24 24">
+            <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
+      </div>
+    </div>
     <div class="access-err" id="pairErr"></div>
+    <button type="button" class="access-btn-primary" id="pairSubmitBtn" onclick="submitDevicePair()">Войти</button>
   </div>
 
   <div class="access-card" id="accessBlockedView" style="display:none;">
-    <div class="access-icon">⛔</div>
+    <div class="access-icon blocked" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <line x1="6.3" y1="6.3" x2="17.7" y2="17.7"/>
+      </svg>
+    </div>
     <h2 id="accessBlockedTitle">Доступ ограничен</h2>
     <p id="accessBlockedText">Аварийный доступ для этого аккаунта завершён и заблокирован.</p>
   </div>
@@ -4077,6 +4251,24 @@
     return { ok: res.ok && data.ok !== false, status: res.status, data };
   }
 
+  function toggleAccessPassword(inputId, btnEl) {
+    const el = document.getElementById(inputId);
+    if (!el || !btnEl) return;
+    const show = el.type === 'password';
+    el.type = show ? 'text' : 'password';
+    btnEl.innerHTML = show
+      ? '<svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.8 21.8 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.9 10.9 0 0 1 12 4c7 0 11 7 11 7a21.8 21.8 0 0 1-3.17 4.35"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  }
+
+  function shakeAccessCard(cardId) {
+    const card = document.getElementById(cardId);
+    if (!card) return;
+    card.classList.remove('shake');
+    void card.offsetWidth;
+    card.classList.add('shake');
+  }
+
   async function submitDevicePair() {
     const workerUrl = getActiveWorkerUrl();
     const codeEl = document.getElementById('pairCodeInput');
@@ -4085,7 +4277,11 @@
     const btn = document.getElementById('pairSubmitBtn');
     const code = String(codeEl?.value || '').trim();
     const name = String(nameEl?.value || '').trim() || 'Android';
-    if (!code) { errEl.textContent = 'Введите код привязки'; return; }
+    if (!code) {
+      errEl.textContent = 'Введите код доступа';
+      shakeAccessCard('accessPairView');
+      return;
+    }
     errEl.textContent = '';
     btn.disabled = true;
     try {
@@ -4095,7 +4291,8 @@
         body: { code, name },
       });
       if (!r.ok || !r.data?.token) {
-        errEl.textContent = r.data?.error || 'Не удалось привязать устройство';
+        errEl.textContent = r.data?.error || 'Неверный код доступа';
+        shakeAccessCard('accessPairView');
         return;
       }
       if (isNativeApk() && window.SongKeyNative.saveDeviceToken) {
@@ -4104,6 +4301,7 @@
       startWorkerSession(workerUrl);
     } catch {
       errEl.textContent = 'Ошибка связи с сервером';
+      shakeAccessCard('accessPairView');
     } finally {
       btn.disabled = false;
     }
@@ -4253,7 +4451,11 @@
     const errEl = document.getElementById('emergencyErr');
     const btn = document.getElementById('emergencySubmitBtn');
     const pin = String(input.value || '').trim();
-    if (!pin) { errEl.textContent = 'Введите аварийный PIN-код'; return; }
+    if (!pin) {
+      errEl.textContent = 'Введите аварийный PIN-код';
+      shakeAccessCard('accessGuestView');
+      return;
+    }
 
     errEl.textContent = '';
     btn.disabled = true;
@@ -4268,6 +4470,7 @@
           return;
         }
         errEl.textContent = r.data?.error || 'Неверный PIN-код';
+        shakeAccessCard('accessGuestView');
         return;
       }
       if (r.data.role === 'owner') {
@@ -4277,6 +4480,7 @@
       enterEmergencyMode(r.data.remaining, r.data.expiresAt);
     } catch {
       errEl.textContent = 'Ошибка связи с сервером';
+      shakeAccessCard('accessGuestView');
     } finally {
       btn.disabled = false;
     }
@@ -5725,15 +5929,30 @@
       const tg = window.Telegram.WebApp;
       tg.ready();
       tg.expand();
-      tg.setHeaderColor('#0b0f19');
-      tg.setBackgroundColor('#0b0f19');
+      tg.setHeaderColor('#3A7D96');
+      tg.setBackgroundColor('#EDF4F6');
+    }
+
+    const pairCodeInput = document.getElementById('pairCodeInput');
+    if (pairCodeInput) {
+      pairCodeInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') submitDevicePair();
+        else { const err = document.getElementById('pairErr'); if (err) err.textContent = ''; }
+      });
+    }
+    const emergencyCodeInput = document.getElementById('emergencyCodeInput');
+    if (emergencyCodeInput) {
+      emergencyCodeInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') submitEmergencyCode();
+        else { const err = document.getElementById('emergencyErr'); if (err) err.textContent = ''; }
+      });
     }
 
     setTimeout(() => {
-      const splash = document.getElementById('ev992-splash');
+      const splash = document.getElementById('app-splash');
       if (splash) {
         splash.style.opacity = '0';
-        setTimeout(() => splash.remove(), 450);
+        setTimeout(() => splash.remove(), 650);
       }
     }, 1550);
   })();
